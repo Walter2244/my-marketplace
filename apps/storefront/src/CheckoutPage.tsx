@@ -26,11 +26,35 @@ function methodsFor(cart: Cart, vendorId: number, offeredByProduct: Map<number, 
   return (["COLLECTION", "FLAT_FEE", "QUOTE"] as DeliveryMethod[]).filter((m) => lists.every((list) => list.includes(m)));
 }
 
+// Items from one vendor that have no delivery option at all. Each one blocks checkout for that vendor.
+function itemsWithNoOption(cart: Cart, vendorId: number, offeredByProduct: Map<number, DeliveryMethod[]>): string[] {
+  return cart.items
+    .filter((l) => l.product.vendor.id === vendorId && (offeredByProduct.get(l.product.id) ?? []).length === 0)
+    .map((l) => l.product.title);
+}
+
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+// Explains why a seller's items cannot be delivered together, naming the items that block it
+function blockMessage(vendorName: string, cart: Cart, vendorId: number, offeredByProduct: Map<number, DeliveryMethod[]>): string {
+  const blocked = itemsWithNoOption(cart, vendorId, offeredByProduct);
+  if (blocked.length > 0) {
+    const verb = blocked.length === 1 ? "has" : "have";
+    const pronoun = blocked.length === 1 ? "it" : "them";
+    return `${joinNames(blocked)} ${verb} no delivery option set. Remove ${pronoun} from your cart, or ask ${vendorName} to set one.`;
+  }
+  return `The items from ${vendorName} have no delivery method in common. Remove one of them from your cart to continue.`;
+}
+
 export default function CheckoutPage() {
   const { token, signOut } = useSession();
   const navigate = useNavigate();
   const [cart, setCart] = useState<Cart | null>(null);
   const [offered, setOffered] = useState<Map<number, DeliveryMethod[]>>(new Map());
+  const [optionsLoaded, setOptionsLoaded] = useState(false);
   const [address, setAddress] = useState<AddressFields>(emptyAddress);
   const [choices, setChoices] = useState<Record<string, DeliveryMethod>>({});
   const [problems, setProblems] = useState<string[]>([]);
@@ -57,6 +81,7 @@ export default function CheckoutPage() {
           })
         );
         setOffered(new Map(entries));
+        setOptionsLoaded(true);
       })
       .catch((err: unknown) => {
         if (err instanceof ApiError && err.status === 401) {
@@ -69,6 +94,8 @@ export default function CheckoutPage() {
   }, [token, signOut, navigate]);
 
   const vendors = cart ? [...new Map(cart.items.map((l) => [l.product.vendor.id, l.product.vendor])).values()] : [];
+  const blockedVendor =
+    cart !== null && optionsLoaded && vendors.some((v) => methodsFor(cart, v.id, offered).length === 0);
 
   function setField(key: keyof AddressFields, value: string) {
     setAddress((a) => ({ ...a, [key]: value }));
@@ -76,7 +103,7 @@ export default function CheckoutPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token || !cart) return;
+    if (!token || !cart || !optionsLoaded) return;
 
     const found = checkAddress(address);
     setProblems(found);
@@ -84,8 +111,12 @@ export default function CheckoutPage() {
 
     const deliveryChoices: DeliveryChoices = {};
     for (const vendor of vendors) {
-      const method = choices[String(vendor.id)];
       const allowed = methodsFor(cart, vendor.id, offered);
+      if (allowed.length === 0) {
+        setProblems([blockMessage(vendor.name, cart, vendor.id, offered)]);
+        return;
+      }
+      const method = choices[String(vendor.id)];
       if (!method || !allowed.includes(method)) {
         setProblems([`Choose a delivery method for ${vendor.name}`]);
         return;
@@ -161,12 +192,16 @@ export default function CheckoutPage() {
         </section>
 
         {vendors.map((vendor) => {
-          const allowed = cart ? methodsFor(cart, vendor.id, offered) : [];
+          const allowed = cart && optionsLoaded ? methodsFor(cart, vendor.id, offered) : [];
           return (
             <section key={vendor.id} style={{ display: "grid", gap: "0.5rem" }}>
               <h2 style={{ fontSize: "1.1rem", margin: 0 }}>How {vendor.name} should deliver</h2>
-              {allowed.length === 0 ? (
-                <p style={{ margin: 0, color: "#555" }}>These items have no delivery option set. Ask the seller to add one.</p>
+              {!optionsLoaded ? (
+                <p style={{ margin: 0, color: "#555" }}>Loading delivery options...</p>
+              ) : allowed.length === 0 ? (
+                <p role="status" style={{ margin: 0, color: "#a00" }}>
+                  {cart ? blockMessage(vendor.name, cart, vendor.id, offered) : ""}
+                </p>
               ) : (
                 allowed.map((m) => (
                   <label key={m}>
@@ -192,7 +227,11 @@ export default function CheckoutPage() {
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <strong style={{ fontSize: "1.2rem" }}>Total: {cart ? formatPrice(cart.totalCents, cart.currency) : ""}</strong>
-          <button type="submit" disabled={busy || !cart?.allAvailable} style={{ padding: "0.5rem 1.25rem" }}>
+          <button
+            type="submit"
+            disabled={busy || !optionsLoaded || !cart?.allAvailable || blockedVendor}
+            style={{ padding: "0.5rem 1.25rem" }}
+          >
             {busy ? "Placing order..." : "Place order"}
           </button>
         </div>
