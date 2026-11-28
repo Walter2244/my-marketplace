@@ -32,17 +32,12 @@ const priceIndexRoutes = require("./routes/priceIndex");
 const app = express();
 app.use(cookieParser());
 
-// Configure CORS to allow dashboard access
+// Storefront origins come from CORS_ORIGINS in .env (comma-separated)
 app.use(cors({
-  origin: [
-    "http://192.168.1.241:7000",
-    "http://localhost:7000",
-    "http://127.0.0.1:7000",
-    "http://192.168.1.241:5173",
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "https://192.168.1.241:7000"
-  ],
+  origin: (process.env.CORS_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean),
   methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"],
   credentials: true
