@@ -131,7 +131,7 @@ export default function CheckoutPage() {
       </main>
     );
   }
-  if (cart === null && error === null) return <main style={pageStyle}><p>Loading your checkout�</p></main>;
+  if (cart === null && error === null) return <main style={pageStyle}><p>Loading your checkout...</p></main>;
   if (cart && cart.items.length === 0) {
     return (
       <main style={pageStyle}>
@@ -193,7 +193,7 @@ export default function CheckoutPage() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <strong style={{ fontSize: "1.2rem" }}>Total: {cart ? formatPrice(cart.totalCents, cart.currency) : ""}</strong>
           <button type="submit" disabled={busy || !cart?.allAvailable} style={{ padding: "0.5rem 1.25rem" }}>
-            {busy ? "Placing order�" : "Place order"}
+            {busy ? "Placing order..." : "Place order"}
           </button>
         </div>
         {cart && !cart.allAvailable && (

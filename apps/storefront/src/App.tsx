@@ -20,11 +20,11 @@ function unitLabel(unit: ProductSummary["unitOfSale"]): string {
 }
 
 // Products sit only in the lowest-level categories, so only those can be chosen as a filter.
-// Each option shows its full path, such as "Agriculture � Livestock � Goats".
+// Each option shows its full path, such as "Agriculture · Livestock · Goats".
 function leafCategories(nodes: CategoryNode[], prefix = ""): CategoryOption[] {
   const options: CategoryOption[] = [];
   for (const node of nodes) {
-    const label = prefix ? `${prefix} � ${node.name}` : node.name;
+    const label = prefix ? `${prefix} · ${node.name}` : node.name;
     if (node.children.length === 0) {
       options.push({ id: node.id, label });
     } else {
@@ -100,7 +100,7 @@ export default function App() {
       <form onSubmit={handleSubmit} style={{ display: "grid", gap: "0.75rem", marginBottom: "1.5rem" }}>
         <label>
           Search
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="goat, mango, tractor�" style={{ width: "100%" }} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="goat, mango, tractor..." style={{ width: "100%" }} />
         </label>
 
         <label>
@@ -141,7 +141,7 @@ export default function App() {
 
       {error && <p role="alert" style={{ color: "#a00" }}>{error}</p>}
 
-      {products === null && <p>Loading products�</p>}
+      {products === null && <p>Loading products...</p>}
       {products !== null && products.length === 0 && !error && <p>No products match these filters.</p>}
 
       {products !== null && products.length > 0 && (
@@ -154,8 +154,8 @@ export default function App() {
               </p>
               <p style={{ margin: "0.25rem 0 0", color: "#555" }}>
                 {p.vendor.name}
-                {p.category ? ` � ${p.category.name}` : ""}
-                {p.inStock ? "" : " � out of stock"}
+                {p.category ? ` · ${p.category.name}` : ""}
+                {p.inStock ? "" : " · out of stock"}
               </p>
             </li>
           ))}
