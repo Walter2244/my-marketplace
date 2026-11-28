@@ -44,7 +44,7 @@ export default function CartPage() {
   }
 
   if (!token) return null;
-  if (cart === null && error === null) return <main style={pageStyle}><p>Loading your cart�</p></main>;
+  if (cart === null && error === null) return <main style={pageStyle}><p>Loading your cart...</p></main>;
 
   return (
     <main style={pageStyle}>
@@ -65,7 +65,7 @@ export default function CartPage() {
                   <Link to={`/products/${line.product.id}`} style={{ color: "inherit" }}>{line.product.title}</Link>
                 </h2>
                 <p style={{ margin: 0, color: "#555" }}>
-                  {line.product.vendor.name} � {formatPrice(line.product.priceCents, line.product.currency)} each
+                  {line.product.vendor.name} · {formatPrice(line.product.priceCents, line.product.currency)} each
                 </p>
                 {!line.available && (
                   <p role="status" style={{ color: "#a00", margin: "0.25rem 0" }}>
@@ -111,7 +111,7 @@ export default function CartPage() {
 
       <p style={{ marginTop: "2rem" }}>
         <Link to="/">Back to the marketplace</Link>
-        {" � "}
+        {" · "}
         <button type="button" onClick={() => { signOut(); navigate("/"); }} style={{ background: "none", border: "none", color: "#06c", cursor: "pointer", padding: 0 }}>
           Sign out
         </button>
