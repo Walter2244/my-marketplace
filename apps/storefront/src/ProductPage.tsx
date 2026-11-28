@@ -154,7 +154,7 @@ export default function ProductPage() {
         </div>
       ) : (
         <p style={{ margin: "0 0 1rem" }}>
-          <Link to="/sign-in">Sign in to add to cart</Link>
+          <Link to="/sign-in" state={{ from: `/products/${product.id}` }}>Sign in to add to cart</Link>
         </p>
       )}
 
