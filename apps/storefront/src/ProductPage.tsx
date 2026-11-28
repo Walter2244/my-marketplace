@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, type ProductSummary, type PublicLivestockRecords, type VendorRating } from "@acme/client";
 import { api } from "./api";
+import { useSession } from "./session";
 
 function formatPrice(cents: number, currency: string): string {
   return new Intl.NumberFormat("en", { style: "currency", currency }).format(cents / 100);
@@ -24,11 +25,15 @@ const pageStyle = { maxWidth: 900, margin: "0 auto", padding: "1rem", fontFamily
 
 export default function ProductPage() {
   const { id } = useParams();
+  const { token } = useSession();
   const [product, setProduct] = useState<ProductSummary | null>(null);
   const [records, setRecords] = useState<PublicLivestockRecords | null>(null);
   const [rating, setRating] = useState<VendorRating | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [cartMessage, setCartMessage] = useState<string | null>(null);
+  const [cartError, setCartError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,6 +43,8 @@ export default function ProductPage() {
     setRating(null);
     setNotFound(false);
     setError(null);
+    setCartMessage(null);
+    setCartError(null);
 
     if (!Number.isInteger(productId) || productId < 1) {
       setNotFound(true);
@@ -71,6 +78,27 @@ export default function ProductPage() {
     };
   }, [id]);
 
+  async function addToCart() {
+    if (!token || !product) return;
+    setAdding(true);
+    setCartMessage(null);
+    setCartError(null);
+    try {
+      await api.cart.addItem(token, product.id, 1);
+      setCartMessage("Added to cart.");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setCartError("Your sign-in has expired. Please sign in again.");
+      } else if (err instanceof ApiError && err.status === 409) {
+        setCartError("There is not enough stock for that.");
+      } else {
+        setCartError("Could not add this to your cart.");
+      }
+    } finally {
+      setAdding(false);
+    }
+  }
+
   if (notFound) {
     return (
       <main style={pageStyle}>
@@ -90,7 +118,7 @@ export default function ProductPage() {
   }
 
   if (product === null) {
-    return <main style={pageStyle}><p>Loading product�</p></main>;
+    return <main style={pageStyle}><p>Loading product...</p></main>;
   }
 
   const hasLivestockRecords =
@@ -107,10 +135,28 @@ export default function ProductPage() {
       </p>
       <p style={{ margin: "0 0 1rem", color: "#555" }}>
         Sold by {product.vendor.name}
-        {product.category ? ` � ${product.category.name}` : ""}
-        {" � "}
+        {product.category ? ` ${"\u00B7"} ${product.category.name}` : ""}
+        {` ${"\u00B7"} `}
         {product.inStock ? "In stock" : "Out of stock"}
       </p>
+
+      {token ? (
+        <div style={{ margin: "0 0 1rem" }}>
+          <button type="button" onClick={addToCart} disabled={!product.inStock || adding}>
+            {adding ? "Adding..." : "Add to cart"}
+          </button>
+          {cartMessage && (
+            <span style={{ marginLeft: "0.75rem" }}>
+              {cartMessage} <Link to="/cart">View cart</Link>
+            </span>
+          )}
+          {cartError && <p role="alert" style={{ color: "#a00" }}>{cartError}</p>}
+        </div>
+      ) : (
+        <p style={{ margin: "0 0 1rem" }}>
+          <Link to="/sign-in">Sign in to add to cart</Link>
+        </p>
+      )}
 
       <p>{product.description ?? "No description provided."}</p>
 
@@ -149,7 +195,7 @@ export default function ProductPage() {
       <section>
         <h2 style={{ fontSize: "1.1rem" }}>Vendor rating</h2>
         {rating === null ? (
-          <p>Loading rating�</p>
+          <p>Loading rating...</p>
         ) : rating.reviewCount === 0 ? (
           <p>No reviews yet.</p>
         ) : (
@@ -159,9 +205,6 @@ export default function ProductPage() {
           </p>
         )}
       </section>
-
-      <p style={{ marginTop: "2rem", color: "#777" }}>Buying from this page is not available yet.</p>
     </main>
   );
 }
-
