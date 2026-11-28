@@ -23,6 +23,8 @@ function formatDate(iso: string): string {
 
 const pageStyle = { maxWidth: 900, margin: "0 auto", padding: "1rem", fontFamily: "system-ui, sans-serif" };
 
+type CartLine = { quantity: number; stock: number | null };
+
 export default function ProductPage() {
   const { id } = useParams();
   const { token } = useSession();
@@ -34,6 +36,7 @@ export default function ProductPage() {
   const [adding, setAdding] = useState(false);
   const [cartMessage, setCartMessage] = useState<string | null>(null);
   const [cartError, setCartError] = useState<string | null>(null);
+  const [cartLine, setCartLine] = useState<CartLine | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,13 +81,38 @@ export default function ProductPage() {
     };
   }, [id]);
 
+  // How many of this product the buyer already has in their cart
+  useEffect(() => {
+    if (!token) {
+      setCartLine(null);
+      return;
+    }
+    let cancelled = false;
+    const productId = Number(id);
+    api.cart
+      .get(token)
+      .then((cart) => {
+        if (cancelled) return;
+        const line = cart.items.find((l) => l.product.id === productId);
+        setCartLine(line ? { quantity: line.quantity, stock: line.product.quantity } : null);
+      })
+      .catch(() => {
+        if (!cancelled) setCartLine(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, id]);
+
   async function addToCart() {
     if (!token || !product) return;
     setAdding(true);
     setCartMessage(null);
     setCartError(null);
     try {
-      await api.cart.addItem(token, product.id, 1);
+      const cart = await api.cart.addItem(token, product.id, 1);
+      const line = cart.items.find((l) => l.product.id === product.id);
+      setCartLine(line ? { quantity: line.quantity, stock: line.product.quantity } : null);
       setCartMessage("Added to cart.");
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -125,6 +153,8 @@ export default function ProductPage() {
     records !== null &&
     (records.identification !== null || records.healthRecords.length > 0 || records.declaration !== null);
 
+  const allInCart = cartLine !== null && cartLine.stock !== null && cartLine.quantity >= cartLine.stock;
+
   return (
     <main style={pageStyle}>
       <Link to="/">Back to the marketplace</Link>
@@ -142,9 +172,10 @@ export default function ProductPage() {
 
       {token ? (
         <div style={{ margin: "0 0 1rem" }}>
-          <button type="button" onClick={addToCart} disabled={!product.inStock || adding}>
+          <button type="button" onClick={addToCart} disabled={!product.inStock || adding || allInCart}>
             {adding ? "Adding..." : "Add to cart"}
           </button>
+          {allInCart && <p style={{ color: "#555" }}>All available stock is already in your cart.</p>}
           {cartMessage && (
             <span style={{ marginLeft: "0.75rem" }}>
               {cartMessage} <Link to="/cart">View cart</Link>
