@@ -154,7 +154,9 @@ router.get("/:id/images/:imageId/:size", async (req, res) => {
 
     res.type(image.mimeType);
     if (product.status === "PUBLISHED") res.set("Cache-Control", "public, max-age=86400");
-    res.sendFile(storage.absolutePath(id, image.filePath, req.params.size));
+    const bytes = await storage.readImage(id, image.filePath, req.params.size);
+    if (!bytes) return res.status(404).json({ error: "Image not found" });
+    res.send(bytes);
   } catch (err) {
     console.error("Serve image failed:", err);
     res.status(500).json({ error: "Could not load image" });
